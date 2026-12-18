@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f2eb">
+  <meta name="description" content="가진 재료 하나의 무게를 기준으로 베이킹 레시피의 재료량과 예상 완성 개수를 계산하세요.">
+  <title>베이킹 배합 계산기</title>
+  <link rel="stylesheet" href="./styles.css?v=11">
+  <script type="module" src="./app.mjs?v=12"></script>
+</head>
+<body>
+  <main class="splash" id="home-screen">
+    <button class="splash-button" id="open-recipes" type="button">
+      <span class="splash-badge" aria-hidden="true"><span class="brand-icon"></span></span>
+      <span class="splash-caption">시작하기</span>
+    </button>
+  </main>
+
+  <header class="topbar" id="app-header" hidden>
+    <div class="page-width topbar-inner">
+      <a class="branding" href="#" aria-label="베이킹 계산기 홈"><span class="brand-icon" aria-hidden="true"></span>베이킹 계산기</a>
+      <button class="button add-button" id="add-recipe" type="button"><span class="plus" aria-hidden="true"></span>레시피 추가</button>
+    </div>
+  </header>
+
+  <main class="page-width recipe-picker" id="recipe-screen" aria-labelledby="recipe-heading" hidden>
+    <h1 id="recipe-heading" tabindex="-1">레시피 선택하기</h1>
+    <div id="recipe-list"></div>
+  </main>
+
+  <main class="page-width" id="calculator-screen" aria-labelledby="calculator-heading" hidden>
+    <div class="intro">
+      <h1 id="calculator-heading" tabindex="-1">베이킹 배합 계산기</h1>
+      <p>가진 재료나 베이킹 틀에 맞춰 배합을 계산하세요.</p>
+    </div>
+
+    <div class="workspace">
+      <section class="panel controls" aria-labelledby="input-heading">
+        <h2 id="input-heading">레시피와 재료</h2>
+        <div class="recipe-group">
+          <div class="field-line">
+            <label for="recipe">레시피</label>
+            <button class="text-button" id="edit-recipe" type="button">레시피 편집</button>
+          </div>
+          <div class="select-wrap">
+            <select id="recipe"></select>
+          </div>
+          <p class="field-help" id="recipe-note"></p>
+        </div>
+
+        <details class="pan-options" id="pan-options">
+          <summary>틀 크기로 계산</summary>
+          <div class="pan-missing" id="pan-missing">
+            <p class="field-help">레시피에 기본 틀을 등록하면 다른 크기의 틀에 맞춰 배합을 계산할 수 있어요.</p>
+            <button class="text-button" id="set-base-pan" type="button">기본 틀 설정</button>
+          </div>
+          <div id="pan-controls" hidden>
+            <p class="field-help pan-baseline" id="pan-baseline"></p>
+            <div class="field-line">
+              <label for="target-pan">사용할 틀</label>
+              <div class="pan-actions">
+                <button class="text-button" id="edit-target-pan" type="button" aria-label="선택한 틀 편집">편집</button>
+                <button class="text-button" id="add-target-pan" type="button">틀 추가</button>
+              </div>
+            </div>
+            <div class="select-wrap">
+              <select id="target-pan"></select>
+            </div>
+            <div class="field-group">
+              <label for="pan-mode">계산 기준</label>
+              <div class="select-wrap">
+                <select id="pan-mode">
+                  <option value="ingredient">가진 재료로 만들 수 있는 개수</option>
+                  <option value="pan">선택한 틀 1개에 필요한 배합</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <div id="ingredient-controls">
+          <div class="field-group">
+            <label for="reference">기준 재료</label>
+            <div class="select-wrap">
+              <select id="reference"></select>
+            </div>
+            <p class="field-help" id="reference-note"></p>
+          </div>
+
+          <div class="field-group">
+            <label for="available">가지고 있는 양</label>
+            <div class="measure-field weight-field">
+              <input id="available" type="text" inputmode="decimal" placeholder="예: 100" aria-describedby="weight-conversion weight-error">
+              <div class="select-wrap">
+                <select id="available-unit" aria-label="가지고 있는 양 단위">
+                  <option value="g">g</option><option value="tsp">티스푼</option><option value="tbsp">테이블스푼</option>
+                </select>
+              </div>
+            </div>
+            <p class="field-help" id="weight-conversion" hidden></p>
+            <p class="field-error" id="weight-error" hidden></p>
+          </div>
+
+          <div class="target-field" id="target-field">
+            <div class="target-label">
+              <label for="target">목표 개수</label>
+              <span class="field-help">선택 입력</span>
+            </div>
+            <div class="unit-field">
+              <input id="target" type="number" min="1" step="1" inputmode="numeric" placeholder="—" aria-describedby="target-error">
+              <span aria-hidden="true">개</span>
+            </div>
+            <p class="field-error" id="target-error" hidden></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel results" aria-labelledby="results-heading">
+        <div class="result-heading">
+          <h2 id="results-heading">계산 결과</h2>
+          <span class="multiplier" id="multiplier" hidden></span>
+        </div>
+        <div class="yield-summary" id="yield-summary">
+          <div class="yield-top">
+            <div>
+              <p class="yield-label" id="yield-label">기준 재료로 계산한 예상 개수</p>
+              <p class="yield-value"><span id="yield-value">—</span><span class="yield-unit">개</span></p>
+            </div>
+            <span class="target-status" id="target-status" hidden></span>
+          </div>
+          <p class="yield-note" id="yield-note"></p>
+        </div>
+
+        <table class="ingredients">
+          <thead>
+            <tr><th scope="col">재료</th><th scope="col">기본 배합</th><th scope="col">내 레시피</th></tr>
+          </thead>
+          <tbody id="ingredient-amounts"></tbody>
+        </table>
+        <p class="result-note" id="result-note"></p>
+        <section class="recipe-method" id="recipe-method" aria-labelledby="method-heading" hidden>
+          <div class="method-top">
+            <h3 id="method-heading">만드는 순서</h3>
+            <button class="text-button" id="reset-steps" type="button" disabled>체크 초기화</button>
+          </div>
+          <p class="field-help" id="step-progress" role="status" tabindex="-1"></p>
+          <details class="pan-options lock-alarm" id="timer-lock-options" hidden>
+            <summary>아이폰 잠금 화면 알림</summary>
+            <p class="field-help">아래 단축어를 한 번 설정하면 단계 시작 버튼으로 아이폰 시계 타이머를 실행할 수 있어요.</p>
+            <ol class="lock-setup">
+              <li>단축어 앱에서 <strong>베이킹 타이머</strong>라는 새 단축어를 만드세요.</li>
+              <li>‘입력에서 숫자 가져오기’를 추가하고 입력을 ‘단축어 입력’으로 설정하세요.</li>
+              <li>시계의 ‘타이머 시작’을 추가하세요. 앞 단계의 숫자를 시간으로, 단위를 초로 설정해 저장하세요.</li>
+            </ol>
+            <div class="lock-actions">
+              <label class="lock-preference"><input id="iphone-timer-enabled" type="checkbox">시계 타이머 연결 완료</label>
+              <a class="button neutral-button" id="test-iphone-timer">10초 테스트</a>
+            </div>
+            <p class="field-help">테스트를 누른 뒤 시계에서 10초 타이머가 시작됐는지 확인하고 화면을 잠가 보세요.</p>
+          </details>
+          <p class="field-help" id="timer-screen-note" hidden>웹 알림음을 들으려면 화면을 켜고 이 페이지를 열어 두세요.</p>
+          <div id="method-steps"></div>
+        </section>
+        <p class="sr-only" id="result-announcement" role="status" aria-atomic="true"></p>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="recipe-dialog" aria-labelledby="dialog-title">
+    <form id="recipe-form">
+      <div class="dialog-heading">
+        <h2 id="dialog-title">레시피 추가</h2>
+        <button class="icon-button close-icon" id="close-dialog" type="button" aria-label="닫기"></button>
+      </div>
+      <div class="dialog-content">
+        <div class="recipe-fields">
+          <div>
+            <label for="recipe-name">레시피 이름</label>
+            <input id="recipe-name" type="text" required maxlength="80" placeholder="예: 바닐라 마들렌" autofocus>
+          </div>
+          <div>
+            <label for="base-count">기본 완성 개수 <span class="field-help">(선택)</span></label>
+            <div class="unit-field">
+              <input id="base-count" type="number" min="1" step="1" inputmode="numeric" placeholder="예: 12">
+              <span aria-hidden="true">개</span>
+            </div>
+          </div>
+        </div>
+        <div class="field-group recipe-category">
+          <label for="recipe-category">분류</label>
+          <div class="select-wrap">
+            <select id="recipe-category">
+              <option value="">미지정</option>
+              <option value="pastry">제과</option>
+              <option value="bread">제빵</option>
+            </select>
+          </div>
+        </div>
+        <details class="pan-options" id="recipe-pan-options">
+          <summary>기본 틀 설정 (선택)</summary>
+          <div class="field-line">
+            <label for="recipe-pan">기본 배합의 틀</label>
+            <button class="text-button" id="add-base-pan" type="button">틀 추가</button>
+          </div>
+          <div class="select-wrap">
+            <select id="recipe-pan"></select>
+          </div>
+          <p class="field-help pan-baseline">기본 배합으로 틀을 몇 개 채우는지 위의 기본 완성 개수에 입력하세요. 비워 두면 1개로 계산합니다.</p>
+        </details>
+        <details class="pan-options" id="group-editor">
+          <summary>재료·단계 묶기 (선택)</summary>
+          <p class="field-help">지정하지 않은 재료와 단계는 공통에 들어가요. 공통을 포함해 묶음을 옮기면 표시 순서가 바뀝니다.</p>
+          <div class="group-fields" id="group-fields"></div>
+          <button class="text-button append-button" id="add-group" type="button"><span class="plus" aria-hidden="true"></span>묶음 추가</button>
+        </details>
+        <div class="ingredient-editor">
+          <h3>기본 배합</h3>
+          <p class="field-help">재료는 추가한 뒤 드래그하거나 위로·아래로 옮길 수 있어요.</p>
+          <div id="ingredient-fields"></div>
+          <button class="text-button append-button" id="add-ingredient" type="button"><span class="plus" aria-hidden="true"></span>재료 추가</button>
+          <p class="field-help spoon-source">1테이블스푼 = 3티스푼. 스푼 환산은 깎아서 계량한 대략값입니다. <a href="https://www.kingarthurbaking.com/learn/ingredient-weight-chart" target="_blank" rel="noopener noreferrer">환산표</a></p>
+        </div>
+        <details class="pan-options method-editor" id="method-editor">
+          <summary>만드는 순서 (선택)</summary>
+          <p class="field-help">재료 준비, 섞기, 굽기 등을 한 단계씩 기록하세요.</p>
+          <div class="step-fields" id="step-fields"></div>
+          <button class="text-button append-button" id="add-step" type="button"><span class="plus" aria-hidden="true"></span>단계 추가</button>
+        </details>
+        <p class="field-error" id="recipe-error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-actions">
+        <button class="button neutral-button" id="cancel-recipe" type="button">취소</button>
+        <button class="button primary-button" type="submit">레시피 저장</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="pan-dialog" aria-labelledby="pan-dialog-title">
+    <form id="pan-form">
+      <div class="dialog-heading">
+        <h2 id="pan-dialog-title">틀 추가</h2>
+        <button class="icon-button close-icon" id="close-pan" type="button" aria-label="틀 등록 닫기"></button>
+      </div>
+      <div class="dialog-content">
+        <div class="pan-fields">
+          <div>
+            <label for="pan-name">틀 이름</label>
+            <input id="pan-name" type="text" required maxlength="60" placeholder="예: 미니 파운드 틀" autofocus>
+          </div>
+          <div>
+            <label for="pan-shape">크기 입력 방식</label>
+            <div class="select-wrap">
+              <select id="pan-shape">
+                <option value="rectangle">사각 틀</option>
+                <option value="round">원형 틀</option>
+                <option value="capacity">물로 잰 용량</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="pan-dimensions">
+          <label data-pan-dimension="length">길이 (cm)
+            <input id="pan-length" type="number" min="0" step="any" inputmode="decimal" placeholder="예: 20">
+          </label>
+          <label data-pan-dimension="width">너비 (cm)
+            <input id="pan-width" type="number" min="0" step="any" inputmode="decimal" placeholder="예: 8">
+          </label>
+          <label data-pan-dimension="diameter" hidden>지름 (cm)
+            <input id="pan-diameter" type="number" min="0" step="any" inputmode="decimal" placeholder="예: 15">
+          </label>
+          <label data-pan-dimension="height">깊이 (cm)
+            <input id="pan-height" type="number" min="0" step="any" inputmode="decimal" placeholder="예: 6">
+          </label>
+          <label data-pan-dimension="capacity" hidden>용량 (mL)
+            <input id="pan-capacity" type="number" min="0" step="any" inputmode="decimal" placeholder="예: 600">
+          </label>
+        </div>
+        <p class="field-help pan-baseline" id="pan-dimension-help"></p>
+        <p class="field-error" id="pan-error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-actions">
+        <button class="button neutral-button" id="cancel-pan" type="button">취소</button>
+        <button class="button primary-button" type="submit">틀 저장</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
